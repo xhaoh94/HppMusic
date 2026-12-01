@@ -48,6 +48,7 @@ const capture = (cmd, args) =>
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function main() {
+  const dryRun = process.argv.includes('--dry-run');
   if (!version) throw new Error('package.json 缺少 version');
 
   const notesPath = path.join(ROOT, 'docs', 'release-notes', `v${version}.md`);
@@ -67,6 +68,11 @@ async function main() {
 
   console.log(`=== HppMusic Android Release ${tag} ===`);
   console.log('APK 将由 GitHub Actions 云端构建并上传到 Release。\n');
+
+  if (dryRun) {
+    console.log('[dry-run] 版本、分支、发布说明与工作区检查通过，未触发 workflow。');
+    return;
+  }
 
   run('gh', [
     'workflow',
