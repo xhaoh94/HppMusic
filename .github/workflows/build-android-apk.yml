@@ -35,6 +35,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+          # server/ 是 KuGouMusicApi 子模块，build-kugou-api.mjs 需要它；
+          # 不开启 recursive 时 CI 里没有 server/module，构建会直接失败。
+          submodules: recursive
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
