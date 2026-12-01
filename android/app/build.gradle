@@ -24,38 +24,43 @@ android {
         buildConfig = true
     }
 
+    /**
+     * 正式包签名。密钥路径与口令从 local.properties 读（该文件已 gitignore，
+     * 不会进仓库）；CI 会把 Secrets 还原成这个文件。
+     *
+     * ⚠️ signingConfigs 必须定义在 buildTypes 之前：
+     * buildTypes.release 里会引用 signingConfigs.release，如果等后面才创建，
+     * Gradle 会报 "Could not get unknown property 'release'"。
+     */
+    def signingProps = new Properties()
+    def signingPropsFile = rootProject.file('local.properties')
+    if (signingPropsFile.exists()) signingPropsFile.withInputStream { signingProps.load(it) }
+
+    signingConfigs {
+        release {
+            def storePath = signingProps.getProperty('HPP_KEYSTORE_PATH')
+            if (storePath) {
+                storeFile file(storePath)
+                storePassword signingProps.getProperty('HPP_KEYSTORE_PASSWORD') ?: ''
+                keyAlias signingProps.getProperty('HPP_KEY_ALIAS') ?: ''
+                keyPassword signingProps.getProperty('HPP_KEY_PASSWORD') ?: ''
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             /**
-             * 正式包签名。密钥路径与口令从 local.properties 读（该文件已 gitignore，
-             * 不会进仓库）；没配时**显式**回落到 debug 密钥 ——
+             * 没配签名时**显式**回落到 debug 密钥 ——
              * release 默认产出的是 app-release-unsigned.apk（根本装不上），
              * 不显式指定 signingConfig 是不会自动回落的。
              */
-            def props = new Properties()
-            def propsFile = rootProject.file('local.properties')
-            if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
-            if (props.getProperty('HPP_KEYSTORE_PATH')) {
+            if (signingProps.getProperty('HPP_KEYSTORE_PATH')) {
                 signingConfig signingConfigs.release
             } else {
                 signingConfig signingConfigs.debug
-            }
-        }
-    }
-
-    signingConfigs {
-        release {
-            def props = new Properties()
-            def propsFile = rootProject.file('local.properties')
-            if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
-            def storePath = props.getProperty('HPP_KEYSTORE_PATH')
-            if (storePath) {
-                storeFile file(storePath)
-                storePassword props.getProperty('HPP_KEYSTORE_PASSWORD') ?: ''
-                keyAlias props.getProperty('HPP_KEY_ALIAS') ?: ''
-                keyPassword props.getProperty('HPP_KEY_PASSWORD') ?: ''
             }
         }
     }
