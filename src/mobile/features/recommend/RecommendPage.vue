@@ -14,7 +14,6 @@ import PageHeader from '@mobile/components/PageHeader.vue';
 import SongRow from '@mobile/components/SongRow.vue';
 import EmptyState from '@mobile/components/EmptyState.vue';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
-import { songKeyOf } from '@mobile/utils/songKey';
 import { usePlaybackActions } from '@mobile/adapters/player';
 import { getEverydayRecommend } from '@/api/music';
 import { extractList } from '@/utils/extractors';
@@ -102,7 +101,6 @@ onMounted(() => void load());
           v-for="(song, index) in songs"
           :key="`${song.id}-${index}`"
           :song="song"
-          :active="songKeyOf(song) === currentSongKey"
           show-index
           :index="index"
           @select="onSelect"

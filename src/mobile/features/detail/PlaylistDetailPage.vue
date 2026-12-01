@@ -13,7 +13,6 @@ import PageHeader from '@mobile/components/PageHeader.vue';
 import DetailHeader from '@mobile/components/DetailHeader.vue';
 import SongRow from '@mobile/components/SongRow.vue';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
-import { songKeyOf } from '@mobile/utils/songKey';
 import EmptyState from '@mobile/components/EmptyState.vue';
 import { useInfiniteList } from '@mobile/composables/useInfiniteList';
 import { usePlaybackActions } from '@mobile/adapters/player';
@@ -137,7 +136,6 @@ watch(
           v-for="(song, index) in songs.items.value"
           :key="`${song.id}-${index}`"
           :song="song"
-          :active="songKeyOf(song) === currentSongKey"
           show-index
           :index="index"
           @select="onSelectSong"

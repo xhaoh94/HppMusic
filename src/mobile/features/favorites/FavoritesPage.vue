@@ -11,7 +11,6 @@ import { useRouter } from 'vue-router';
 import PageHeader from '@mobile/components/PageHeader.vue';
 import SongRow from '@mobile/components/SongRow.vue';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
-import { songKeyOf } from '@mobile/utils/songKey';
 import EmptyState from '@mobile/components/EmptyState.vue';
 import ActionSheet from '@mobile/components/ActionSheet.vue';
 import { usePlaylistStore } from '@/stores/playlist';
@@ -138,7 +137,6 @@ onMounted(() => {
             v-for="(song, index) in songs"
             :key="`${song.id}-${index}`"
             :song="song"
-            :active="songKeyOf(song) === currentSongKey"
             @select="onSelect"
             @longpress="onLongPress"
           />

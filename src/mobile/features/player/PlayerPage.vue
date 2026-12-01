@@ -489,7 +489,6 @@ onBeforeUnmount(() => {
         v-for="(song, index) in queueSongs"
         :key="`${song.id}-${index}`"
         :song="song"
-        :active="songKeyOf(song) === currentSongKey"
         show-index
         :index="index"
         @select="onSelectQueueSong"

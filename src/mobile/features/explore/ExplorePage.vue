@@ -23,6 +23,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import MediaCard from '@mobile/components/MediaCard.vue';
 import EmptyState from '@mobile/components/EmptyState.vue';
+import { usePlaylistFavorite } from '@mobile/composables/usePlaylistFavorite';
 import { getPlaylistByCategory, getPlaylistTags } from '@/api/playlist';
 import { extractList } from '@/utils/extractors';
 import { mapPlaylistMeta } from '@/utils/mappers';
@@ -33,6 +34,13 @@ import type { PlaylistMeta } from '@/models/playlist';
 defineOptions({ name: 'ExplorePage' });
 
 const router = useRouter();
+const {
+  showsHeart: showPlaylistHeart,
+  isFavorite: isPlaylistFavorite,
+  isPending: isPlaylistFavoritePending,
+  ensureLoaded: ensureFavoritePlaylistsLoaded,
+  toggleFavorite: togglePlaylistFavorite,
+} = usePlaylistFavorite();
 
 interface TagChild {
   tagId: string;
@@ -164,6 +172,7 @@ const load = async () => {
 };
 
 onMounted(() => {
+  void ensureFavoritePlaylistsLoaded();
   void load();
 });
 </script>
@@ -219,7 +228,11 @@ onMounted(() => {
           :cover="playlist.pic"
           :title="playlist.name"
           :subtitle="subtitleOf(playlist)"
+          :likeable="showPlaylistHeart(playlist)"
+          :liked="isPlaylistFavorite(playlist)"
+          :like-pending="isPlaylistFavoritePending(playlist)"
           @select="openPlaylist(playlist)"
+          @toggle-like="togglePlaylistFavorite(playlist)"
         />
       </div>
     </div>

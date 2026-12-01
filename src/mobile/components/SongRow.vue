@@ -9,8 +9,10 @@
  */
 import { computed } from 'vue';
 import { Icon } from '@iconify/vue';
-import { iconMusic, iconPause, iconPlay } from '@mobile/icons';
+import { iconFavoriteFilled, iconMusic, iconPause, iconPlay } from '@mobile/icons';
 import { songKeyOf } from '@mobile/utils/songKey';
+import { useSongFavorite } from '@mobile/composables/useSongFavorite';
+import { usePlayerStore } from '@/stores/player';
 import { getSongDerivedState } from '@/utils/song';
 import type { Song } from '@/models/song';
 
@@ -20,14 +22,16 @@ const props = withDefaults(
     index?: number;
     /** 是否显示序号（榜单/歌单列表用） */
     showIndex?: boolean;
-    /** 当前播放中的曲目 */
+    /**
+     * 当前播放中的曲目。
+     *
+     * 不传时由 SongRow 自己按 `songKeyOf` 比对当前曲目 —— 这样所有歌曲列表
+     * （歌单、专辑、歌手、搜索、榜单、随便听、我喜欢……）共用一套判断，
+     * 不会再出现「这个列表高亮了、那个列表没高亮」。
+     */
     active?: boolean;
-    /** 是否在当前曲目的封面上显示播放/暂停按钮（随便听用） */
-    showPlayToggle?: boolean;
-    /** 当前是否正在播放（决定封面上显示暂停还是播放图标） */
-    playing?: boolean;
   }>(),
-  { index: -1, showIndex: false, active: false, showPlayToggle: false, playing: false },
+  { index: -1, showIndex: false, active: undefined },
 );
 
 /**
@@ -36,11 +40,30 @@ const props = withDefaults(
  */
 const songKey = computed(() => songKeyOf(props.song));
 
+/**
+ * 播放器状态统一在这里读：列表页不再各自传 `playing` / 监听 `toggle-play`。
+ * 这样「封面上那个播放/暂停按钮」只需在 SongRow 改一次，所有列表同时生效。
+ */
+const player = usePlayerStore();
+const currentSongKey = computed(() => songKeyOf(player.currentTrackSnapshot as Song | null));
+const isActive = computed(() => Boolean(props.active) || songKey.value === currentSongKey.value);
+const isPlaying = computed(() => player.isPlaying);
+const togglePlayback = () => player.togglePlay();
+
+/**
+ * 歌曲红心：所有 SongRow 列表共用同一份「我喜欢」状态。
+ * 只有已喜欢的歌才显示红心，点击直接取消喜欢（不触发整行的播放）。
+ */
+const songFavorite = useSongFavorite();
+const isFavorite = computed(() => songFavorite.isFavorite(props.song));
+const favoritePending = computed(() => songFavorite.isPending(props.song));
+const removeFavorite = () => void songFavorite.removeFavorite(props.song);
+// 列表一出现就把「我喜欢」加载好；多行会共享同一个请求
+void songFavorite.ensureLoaded();
+
 const emit = defineEmits<{
   select: [song: Song];
   longpress: [song: Song];
-  /** 点封面上的按钮：切换播放/暂停（不触发 select） */
-  togglePlay: [];
 }>();
 
 const cover = computed(() => props.song.coverUrl || props.song.cover || '');
@@ -108,7 +131,7 @@ const onClick = () => {
 <template>
   <div
     class="song-row"
-    :class="{ 'is-active': active }"
+    :class="{ 'is-active': isActive }"
     :data-song-key="songKey"
     role="button"
     tabindex="0"
@@ -120,32 +143,65 @@ const onClick = () => {
     @click="onClick"
     @keyup.enter="emit('select', song)"
   >
-    <span v-if="showIndex && index >= 0" class="song-index">{{ index + 1 }}</span>
+    <span v-if="showIndex && index >= 0" class="song-leading">
+      <button
+        v-if="isFavorite"
+        type="button"
+        class="song-index-heart"
+        :disabled="favoritePending"
+        aria-label="取消喜欢"
+        aria-pressed="true"
+        @click.stop="removeFavorite"
+        @pointerdown.stop
+        @pointerup.stop
+      >
+        <Icon :icon="iconFavoriteFilled" width="16" height="16" />
+      </button>
+      <span v-else class="song-index">{{ index + 1 }}</span>
+    </span>
 
-    <div class="song-cover" :class="{ 'has-toggle': showPlayToggle && active }">
+    <div class="song-cover" :class="{ 'has-toggle': isActive }">
       <img v-if="cover" :src="cover" alt="" loading="lazy" />
       <Icon v-else :icon="iconMusic" width="18" height="18" class="cover-fallback" />
       <!--
         当前曲目的封面播放/暂停按钮：播放中显示暂停，暂停显示播放。
         点在按钮上只切播放状态，不会再走整行的 select（否则等于又点了一遍这首歌）。
+        所有 SongRow 列表共用这一套，页面不需要再传 showPlayToggle / playing。
       -->
       <button
-        v-if="showPlayToggle && active"
+        v-if="isActive"
         type="button"
         class="cover-toggle"
-        :aria-label="playing ? '暂停' : '继续播放'"
-        @click.stop="emit('togglePlay')"
+        :aria-label="isPlaying ? '暂停' : '继续播放'"
+        @click.stop="togglePlayback"
         @pointerdown.stop
         @pointerup.stop
       >
-        <Icon :icon="playing ? iconPause : iconPlay" width="16" height="16" />
+        <Icon :icon="isPlaying ? iconPause : iconPlay" width="16" height="16" />
       </button>
     </div>
 
-    <div class="song-meta">
+    <div class="song-meta" :class="{ 'has-leading-heart': !showIndex }">
+      <!--
+        没有编号的列表（搜索、历史、已购、识别结果等）没有可替换的序号，
+        把红心放在歌名左侧的固定留白里：标题和歌手仍然对齐，封面也不会位移。
+      -->
+      <button
+        v-if="!showIndex && isFavorite"
+        type="button"
+        class="song-meta-heart"
+        :disabled="favoritePending"
+        aria-label="取消喜欢"
+        aria-pressed="true"
+        @click.stop="removeFavorite"
+        @pointerdown.stop
+        @pointerup.stop
+      >
+        <Icon :icon="iconFavoriteFilled" width="14" height="14" />
+      </button>
       <div class="song-title-row">
         <!-- 正在播放：三条跳动的音量柱，比单纯变色好认（列表里一眼能找到） -->
-        <span v-if="active" class="playing-bars" aria-label="正在播放"><i /><i /><i /></span>
+        <span v-if="isActive" class="playing-bars" aria-label="正在播放"><i /><i /><i /></span>
         <p class="song-title ellipsis">{{ song.title || song.name || '未知歌曲' }}</p>
         <span
           v-for="tag in privilegeTags"
@@ -179,12 +235,47 @@ const onClick = () => {
   background: var(--fill-subtle);
 }
 
-.song-index {
+.song-leading {
   flex: 0 0 22px;
-  text-align: center;
-  font-size: var(--font-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: var(--text-tertiary);
+  font-size: var(--font-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* 已喜欢的歌曲：序号位替换成红心。触摸热区通过 ::after 扩到 34×44 */
+.song-index-heart {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--like);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.song-index-heart::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+.song-index-heart:active {
+  transform: scale(0.84);
+}
+
+.song-index-heart:disabled {
+  opacity: 0.5;
+}
+
+.song-index-heart:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .song-cover {
@@ -233,6 +324,46 @@ const onClick = () => {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* 没有序号列的列表：给歌名/歌手留一条 20px 的红心槽，避免收藏状态改变布局 */
+.song-meta.has-leading-heart {
+  position: relative;
+  padding-left: 20px;
+}
+
+.song-meta-heart {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--like);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.song-meta-heart::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+.song-meta-heart:active {
+  transform: scale(0.84);
+}
+
+.song-meta-heart:disabled {
+  opacity: 0.5;
+}
+
+.song-meta-heart:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .song-title-row {

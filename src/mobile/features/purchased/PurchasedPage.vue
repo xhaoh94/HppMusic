@@ -17,9 +17,7 @@ import MediaCard from '@mobile/components/MediaCard.vue';
 import EmptyState from '@mobile/components/EmptyState.vue';
 import { Icon } from '@iconify/vue';
 import { iconRefresh } from '@mobile/icons';
-import { useCurrentSongKey } from '@mobile/composables/useCurrentSong';
 import { useInfiniteList } from '@mobile/composables/useInfiniteList';
-import { songKeyOf } from '@mobile/utils/songKey';
 import { usePlaybackActions } from '@mobile/adapters/player';
 import {
   fetchPurchasedAlbumsPage,
@@ -39,7 +37,6 @@ defineOptions({ name: 'PurchasedPage' });
 const router = useRouter();
 const user = useUserStore();
 const toast = useToastStore();
-const { currentSongKey } = useCurrentSongKey();
 const { playSong } = usePlaybackActions();
 
 /**
@@ -212,7 +209,6 @@ const albumCountLabel = (total: number | null) => (total !== null ? `${total} å¼
             v-for="(song, index) in songs"
             :key="purchasedSongKey(song, index)"
             :song="song"
-            :active="songKeyOf(song) === currentSongKey"
             @select="onSelectSong"
           />
         </div>

@@ -1,7 +1,7 @@
 {
   "name": "hppmusic",
   "private": true,
-  "version": "0.1.6",
+  "version": "0.1.7",
   "type": "module",
   "description": "HppMusic —— 安卓端音乐客户端（Capacitor + Vue 3）。UI 层全新自研，业务内核 vendor 自 EchoMusic。",
   "license": "GPL-3.0-only",
@@ -21,7 +21,9 @@
     "android:add": "cap add android",
     "android:sync": "node scripts/build-kugou-api.mjs && vite build && node scripts/check-css-compat.mjs && node scripts/check-boot-order.mjs && cap sync android",
     "android:apk": "bash scripts/android-build.sh debug",
-    "android:apk:release": "bash scripts/android-build.sh release"
+    "android:apk:release": "bash scripts/android-build.sh release",
+    "release:android": "node scripts/release-android.mjs",
+    "release": "node scripts/release-android.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.5.3",

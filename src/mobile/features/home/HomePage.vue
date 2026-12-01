@@ -37,6 +37,7 @@ import { Icon } from '@iconify/vue';
 import type { IconifyIcon } from '@iconify/types';
 import MediaCard from '@mobile/components/MediaCard.vue';
 import EmptyState from '@mobile/components/EmptyState.vue';
+import { usePlaylistFavorite } from '@mobile/composables/usePlaylistFavorite';
 import { iconMicrophone, iconSearch, iconSparkles } from '@mobile/icons';
 import { useUserStore } from '@/stores/user';
 import { usePlayerStore } from '@/stores/player';
@@ -52,6 +53,13 @@ defineOptions({ name: 'HomePage' });
 const router = useRouter();
 const user = useUserStore();
 const player = usePlayerStore();
+const {
+  showsHeart: showPlaylistHeart,
+  isFavorite: isPlaylistFavorite,
+  isPending: isPlaylistFavoritePending,
+  ensureLoaded: ensureFavoritePlaylistsLoaded,
+  toggleFavorite: togglePlaylistFavorite,
+} = usePlaylistFavorite();
 
 /* ── 问候语 ── */
 const greeting = computed(() => {
@@ -76,8 +84,8 @@ interface Tile {
 const tiles = computed<Tile[]>(() => [
   { key: 'daily', label: '每日推荐', text: todayLabel.value, tone: 'green', available: true },
   { key: 'ranking', label: '排行榜', text: 'TOP', tone: 'dark', available: true },
-  { key: 'recognize', label: '听歌识曲', icon: iconMicrophone, tone: 'purple', available: true },
   { key: 'search', label: '搜索', icon: iconSearch, tone: 'blue', available: true },
+  { key: 'recognize', label: '听歌识曲', icon: iconMicrophone, tone: 'purple', available: true },
 ]);
 
 const onTile = (tile: Tile) => {
@@ -184,6 +192,7 @@ const switchCategory = (id: string) => {
 
 onMounted(() => {
   if (user.isLoggedIn) void user.fetchUserInfoOnce();
+  void ensureFavoritePlaylistsLoaded();
   void loadRecommended();
   void loadTopIp();
 });
@@ -260,7 +269,11 @@ watch(activeCategoryId, () => void loadRecommended());
           :cover="playlist.pic"
           :title="playlist.name"
           :subtitle="subtitleOf(playlist)"
+          :likeable="showPlaylistHeart(playlist)"
+          :liked="isPlaylistFavorite(playlist)"
+          :like-pending="isPlaylistFavoritePending(playlist)"
           @select="openPlaylist(playlist)"
+          @toggle-like="togglePlaylistFavorite(playlist)"
         />
       </div>
     </section>
@@ -287,7 +300,11 @@ watch(activeCategoryId, () => void loadRecommended());
           :cover="playlist.pic"
           :title="playlist.name"
           :subtitle="subtitleOf(playlist)"
+          :likeable="showPlaylistHeart(playlist)"
+          :liked="isPlaylistFavorite(playlist)"
+          :like-pending="isPlaylistFavoritePending(playlist)"
           @select="openPlaylist(playlist)"
+          @toggle-like="togglePlaylistFavorite(playlist)"
         />
       </div>
     </section>

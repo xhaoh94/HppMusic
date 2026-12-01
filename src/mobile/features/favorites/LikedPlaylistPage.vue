@@ -11,7 +11,6 @@ import { useRouter } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import SongRow from '@mobile/components/SongRow.vue';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
-import { songKeyOf } from '@mobile/utils/songKey';
 import EmptyState from '@mobile/components/EmptyState.vue';
 import ActionSheet from '@mobile/components/ActionSheet.vue';
 import LocateCurrentButton from '@mobile/components/LocateCurrentButton.vue';
@@ -186,7 +185,6 @@ onActivated(() => {
           v-for="(song, index) in displayedSongs"
           :key="`${song.id}-${index}`"
           :song="song"
-          :active="songKeyOf(song) === currentSongKey"
           show-index
           :index="index"
           @select="onSelect"

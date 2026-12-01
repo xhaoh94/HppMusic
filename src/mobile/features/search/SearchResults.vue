@@ -6,11 +6,12 @@
  * 不做标签结果的本地缓存：搜索场景下用户真正重复点同一个标签的概率很低，
  * 而缓存要处理"关键词变了但缓存没变"的失效问题 —— 收益不抵复杂度。
  */
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import SongRow from '@mobile/components/SongRow.vue';
 import MediaCard from '@mobile/components/MediaCard.vue';
 import EmptyState from '@mobile/components/EmptyState.vue';
+import { usePlaylistFavorite } from '@mobile/composables/usePlaylistFavorite';
 import { useInfiniteList } from '@mobile/composables/useInfiniteList';
 import { usePlaybackActions } from '@mobile/adapters/player';
 import {
@@ -26,6 +27,13 @@ const props = defineProps<{ keywords: string }>();
 
 const router = useRouter();
 const { playSong } = usePlaybackActions();
+const {
+  showsHeart: showPlaylistHeart,
+  isFavorite: isPlaylistFavorite,
+  isPending: isPlaylistFavoritePending,
+  ensureLoaded: ensureFavoritePlaylistsLoaded,
+  toggleFavorite: togglePlaylistFavorite,
+} = usePlaylistFavorite();
 
 const activeTab = ref<SearchTabType>('song');
 const activeTabMeta = computed(
@@ -67,7 +75,19 @@ const openArtist = (id: string) => void router.push({ name: 'artist', params: { 
 const isCardTab = computed(() => activeTab.value !== 'song' && activeTab.value !== 'lyric');
 
 /** 把条目转成卡片需要的字段，模板里就不必写一长串三元 */
-const cardView = (item: SearchItemView['item']) => {
+type CardView = {
+  cover: string;
+  title: string;
+  subtitle: string;
+  round: boolean;
+  onSelect: () => void;
+  likeable: boolean;
+  liked: boolean;
+  likePending: boolean;
+  onToggleLike?: () => void;
+};
+
+const cardView = (item: SearchItemView['item']): CardView => {
   if (item.kind === 'playlist') {
     return {
       cover: item.playlist.pic,
@@ -75,6 +95,10 @@ const cardView = (item: SearchItemView['item']) => {
       subtitle: item.playlist.nickname || '',
       round: false,
       onSelect: () => openPlaylist(item.routeId),
+      likeable: showPlaylistHeart(item.playlist),
+      liked: isPlaylistFavorite(item.playlist),
+      likePending: isPlaylistFavoritePending(item.playlist),
+      onToggleLike: () => void togglePlaylistFavorite(item.playlist),
     };
   }
   if (item.kind === 'album') {
@@ -84,6 +108,9 @@ const cardView = (item: SearchItemView['item']) => {
       subtitle: item.album.singerName || '',
       round: false,
       onSelect: () => openAlbum(item.id),
+      likeable: false,
+      liked: false,
+      likePending: false,
     };
   }
   if (item.kind === 'artist') {
@@ -93,10 +120,31 @@ const cardView = (item: SearchItemView['item']) => {
       subtitle: item.artist.songCount ? `${item.artist.songCount} 首歌` : '',
       round: true,
       onSelect: () => openArtist(item.id),
+      likeable: false,
+      liked: false,
+      likePending: false,
     };
   }
-  return { cover: '', title: '', subtitle: '', round: false, onSelect: () => {} };
+  return {
+    cover: '',
+    title: '',
+    subtitle: '',
+    round: false,
+    onSelect: () => {},
+    likeable: false,
+    liked: false,
+    likePending: false,
+  };
 };
+
+/** 一次算出整页卡片，避免模板里重复调用 cardView 与收藏判断 */
+const cards = computed(() =>
+  list.items.value.map((entry) => ({ key: entry.key, ...cardView(entry.item) })),
+);
+
+onMounted(() => {
+  void ensureFavoritePlaylistsLoaded();
+});
 /** 给「定位到当前播放」用：只有单曲/歌词 tab 是歌曲行，其余是两列栅格 */
 const locateSongs = computed(() =>
   isCardTab.value
@@ -155,13 +203,17 @@ const locateSongs = computed(() =>
         <!-- 歌单 / 专辑 / 歌手：两列栅格 -->
         <div v-else class="grid">
           <MediaCard
-            v-for="entry in list.items.value"
-            :key="entry.key"
-            :cover="cardView(entry.item).cover"
-            :title="cardView(entry.item).title"
-            :subtitle="cardView(entry.item).subtitle"
-            :round="cardView(entry.item).round"
-            @select="cardView(entry.item).onSelect()"
+            v-for="card in cards"
+            :key="card.key"
+            :cover="card.cover"
+            :title="card.title"
+            :subtitle="card.subtitle"
+            :round="card.round"
+            :likeable="card.likeable"
+            :liked="card.liked"
+            :like-pending="card.likePending"
+            @select="card.onSelect()"
+            @toggle-like="card.onToggleLike?.()"
           />
         </div>
       </template>

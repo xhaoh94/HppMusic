@@ -13,7 +13,6 @@ import { useRouter } from 'vue-router';
 import PageHeader from '@mobile/components/PageHeader.vue';
 import SongRow from '@mobile/components/SongRow.vue';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
-import { songKeyOf } from '@mobile/utils/songKey';
 import EmptyState from '@mobile/components/EmptyState.vue';
 import ActionSheet from '@mobile/components/ActionSheet.vue';
 import Sheet from '@mobile/components/Sheet.vue';
@@ -155,7 +154,6 @@ const locateSongs = computed(() => rows.value.map((row) => row.song));
         <div v-for="row in rows" :key="row.entry.historyKey" class="history-row">
           <SongRow
             :song="row.song"
-            :active="songKeyOf(row.song) === currentSongKey"
             @select="onSelect"
             @longpress="onLongPress"
           />

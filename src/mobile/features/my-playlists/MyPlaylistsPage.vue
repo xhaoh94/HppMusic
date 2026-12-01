@@ -12,6 +12,7 @@ import { useRouter } from 'vue-router';
 import PageHeader from '@mobile/components/PageHeader.vue';
 import MediaCard from '@mobile/components/MediaCard.vue';
 import EmptyState from '@mobile/components/EmptyState.vue';
+import { usePlaylistFavorite } from '@mobile/composables/usePlaylistFavorite';
 import { usePlaylistStore } from '@/stores/playlist';
 import { useUserStore } from '@/stores/user';
 import logger from '@/utils/logger';
@@ -20,6 +21,12 @@ import type { PlaylistMeta } from '@/models/playlist';
 const router = useRouter();
 const playlist = usePlaylistStore();
 const user = useUserStore();
+const {
+  showsHeart: showPlaylistHeart,
+  isFavorite: isPlaylistFavorite,
+  isPending: isPlaylistFavoritePending,
+  toggleFavorite: togglePlaylistFavorite,
+} = usePlaylistFavorite();
 
 const loadError = ref('');
 const loaded = ref(false);
@@ -117,7 +124,11 @@ onMounted(() => {
               :cover="item.pic"
               :title="item.name"
               :subtitle="subtitleOf(item)"
+              :likeable="showPlaylistHeart(item)"
+              :liked="isPlaylistFavorite(item)"
+              :like-pending="isPlaylistFavoritePending(item)"
               @select="open(item)"
+              @toggle-like="togglePlaylistFavorite(item)"
             />
           </div>
         </section>

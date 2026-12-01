@@ -38,7 +38,7 @@ import SongRow from '@mobile/components/SongRow.vue';
 import EmptyState from '@mobile/components/EmptyState.vue';
 import { Icon } from '@iconify/vue';
 import { iconClose, iconRefresh, iconSearch } from '@mobile/icons';
-import { useNowPlaying, usePlaybackActions } from '@mobile/adapters/player';
+import { usePlaybackActions } from '@mobile/adapters/player';
 import { FREE_LISTEN_QUEUE, fetchFreeListenSongs } from '@mobile/adapters/freeListen';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
 import { songKeyOf } from '@mobile/utils/songKey';
@@ -54,8 +54,7 @@ defineOptions({ name: 'FreeListenPage' });
 
 const user = useUserStore();
 const router = useRouter();
-const { isPlaying } = useNowPlaying();
-const { playSong, playList, togglePlay, activeQueue, remainingInQueue, appendToActiveQueue } =
+const { playSong, playList, activeQueue, remainingInQueue, appendToActiveQueue } =
   usePlaybackActions();
 
 const QUEUE_META = FREE_LISTEN_QUEUE;
@@ -164,10 +163,6 @@ const onSelect = (song: Song) => {
     logger.warn('FreeListen', 'Play failed', error);
   });
 };
-
-/** 当前曲目封面上的播放/暂停按钮 */
-const onTogglePlay = () => void togglePlay();
-
 
 /**
  * 当前活动队列是不是本页开的那个。
@@ -318,13 +313,9 @@ onMounted(() => void load());
           v-for="(song, index) in displayedSongs"
           :key="`${song.id}-${index}`"
           :song="song"
-          :active="songKeyOf(song) === currentSongKey"
           show-index
           :index="index"
-          show-play-toggle
-          :playing="isPlaying"
           @select="onSelect"
-          @toggle-play="onTogglePlay"
         />
       </template>
     </div>
