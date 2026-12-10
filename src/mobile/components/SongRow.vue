@@ -4,14 +4,15 @@
  *
  * 触屏版与桌面行的区别不是"样式差一点"，是交互模型不同：
  * · 没有 hover —— 序号/播放图标常驻显示，不做「悬停才出现」
- * · 没有右键 —— 次级操作靠长按（P2 接），这里先把 `longpress` 事件抛出去
+ * · 没有右键 —— 次级操作靠长按：默认弹出内置歌曲菜单（下一首播放等）
  * · 最小高度 56px 起步，整行可点，不做只有文字可点的小热区
  */
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Icon } from '@iconify/vue';
 import { iconFavoriteFilled, iconMusic, iconPause, iconPlay } from '@mobile/icons';
 import { songKeyOf } from '@mobile/utils/songKey';
 import { useSongFavorite } from '@mobile/composables/useSongFavorite';
+import SongActionSheet, { type SongActionItem } from '@mobile/components/SongActionSheet.vue';
 import { usePlayerStore } from '@/stores/player';
 import { getSongDerivedState } from '@/utils/song';
 import type { Song } from '@/models/song';
@@ -30,8 +31,20 @@ const props = withDefaults(
      * 不会再出现「这个列表高亮了、那个列表没高亮」。
      */
     active?: boolean;
+    /**
+     * 长按是否弹出内置歌曲菜单（默认开）。
+     *
+     * 开：所有列表自动获得「下一首播放 / 加入下一首播放队列」，页面不用各写一套。
+     * 关：长按事件原样抛给页面（`longpress`），用于自己接管菜单的场景。
+     *
+     * 特别注意：SongRow 位于另一个 Sheet（如播放页队列）里时传 false ——
+     * ActionSheet 都是 body 级 Teleport，两层遮罩会叠在一起。
+     */
+    menu?: boolean;
+    /** 页面额外动作（取消收藏、从历史移除…），排在「下一首播放」两项之后 */
+    extraActions?: readonly SongActionItem[];
   }>(),
-  { index: -1, showIndex: false, active: undefined },
+  { index: -1, showIndex: false, active: undefined, menu: true, extraActions: () => [] },
 );
 
 /**
@@ -64,7 +77,13 @@ void songFavorite.ensureLoaded();
 const emit = defineEmits<{
   select: [song: Song];
   longpress: [song: Song];
+  /** 内置菜单里的页面额外动作（下一首播放两项不会走这里） */
+  action: [song: Song, key: string];
 }>();
+
+/** 内置菜单：每行各自持有，`v-if` 保证只有打开的那一行渲染 Sheet */
+const menuOpen = ref(false);
+const menuSong = ref<Song | null>(null);
 
 const cover = computed(() => props.song.coverUrl || props.song.cover || '');
 const artist = computed(() => props.song.artist || props.song.albumName || '未知歌手');
@@ -112,6 +131,11 @@ const onPointerDown = () => {
   clearPress();
   pressTimer = window.setTimeout(() => {
     pressed = true;
+    if (props.menu) {
+      menuSong.value = props.song;
+      menuOpen.value = true;
+      return;
+    }
     emit('longpress', props.song);
   }, 500);
 };
@@ -217,6 +241,18 @@ const onClick = () => {
 
     <span v-if="durationText" class="song-duration">{{ durationText }}</span>
   </div>
+
+  <!--
+    内置长按菜单：所有列表共享「下一首播放 / 加入下一首播放队列」。
+    v-if="menu" 让不想提供菜单的页面（如 FM 流、队列 Sheet 内）完全不渲染。
+  -->
+  <SongActionSheet
+    v-if="menu"
+    v-model="menuOpen"
+    :song="menuSong"
+    :extra-actions="extraActions"
+    @action="(song, key) => emit('action', song, key)"
+  />
 </template>
 
 <style scoped>

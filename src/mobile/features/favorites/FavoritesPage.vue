@@ -12,7 +12,6 @@ import PageHeader from '@mobile/components/PageHeader.vue';
 import SongRow from '@mobile/components/SongRow.vue';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
 import EmptyState from '@mobile/components/EmptyState.vue';
-import ActionSheet from '@mobile/components/ActionSheet.vue';
 import { usePlaylistStore } from '@/stores/playlist';
 import { usePlaybackActions } from '@mobile/adapters/player';
 import { useToastStore } from '@/stores/toast';
@@ -56,17 +55,9 @@ const playAll = async () => {
   await playList(songs.value, { ...manualQueueMeta, title: '我的收藏' });
 };
 
-const sheetOpen = ref(false);
-const selected = ref<Song | null>(null);
-
 const sheetItems = [
   { key: 'unfavorite', label: '取消收藏', description: '从「我喜欢」中移除这首歌', danger: true },
 ];
-
-const onLongPress = (song: Song) => {
-  selected.value = song;
-  sheetOpen.value = true;
-};
 
 /**
  * 取消收藏。
@@ -74,11 +65,11 @@ const onLongPress = (song: Song) => {
  * ⚠️ 必须走 `ensureLikedPlaylistReady()` 拿 listId：收藏是一个**服务端歌单**
  * （「我喜欢」），移除操作是"从那个歌单里删掉这首歌"，光有歌曲对象不够。
  * 该动作内部会按需拉取用户歌单，所以这里不需要自己先 fetchUserPlaylists。
+ *
+ * 菜单本身由 SongRow 内置（下一首播放等），这里只处理本页特有动作。
  */
-const onSheetSelect = async (key: string) => {
-  const song = selected.value;
-  selected.value = null;
-  if (key !== 'unfavorite' || !song) return;
+const onSongAction = async (song: Song, key: string) => {
+  if (key !== 'unfavorite') return;
 
   try {
     const { listId } = await playlist.ensureLikedPlaylistReady();
@@ -137,21 +128,15 @@ onMounted(() => {
             v-for="(song, index) in songs"
             :key="`${song.id}-${index}`"
             :song="song"
+            :extra-actions="sheetItems"
             @select="onSelect"
-            @longpress="onLongPress"
+            @action="onSongAction"
           />
         </div>
-        <p class="list-hint">长按可以取消收藏</p>
+        <p class="list-hint">长按歌曲可以下一首播放或取消收藏</p>
       </template>
     </div>
   </div>
-
-  <ActionSheet
-    v-model="sheetOpen"
-    :subject="selected?.title"
-    :items="sheetItems"
-    @select="onSheetSelect"
-  />
 </template>
 
 <style scoped>

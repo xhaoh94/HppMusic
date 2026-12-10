@@ -26,7 +26,8 @@ import { createNativePlayerBridge } from '@bridge/nativePlayer';
 import { coPlayWithOthers } from '@mobile/composables/usePlaybackPrefs';
 import { useHistoryStore } from '@/stores/historyStore';
 import { waitForSqlitePersistHydration } from '@/stores/sqlitePersist';
-import { replaceQueueAndPlay } from '@/utils/playback';
+import { addSongToPlayLast, addSongToPlayNext, replaceQueueAndPlay } from '@/utils/playback';
+import { useToastStore } from '@/stores/toast';
 import logger from '@/utils/logger';
 
 /* ────────────────────────────────────────────────────────────
@@ -336,6 +337,45 @@ export interface PlayQueueMeta {
   coverUrl?: string;
 }
 
+/**
+ * 「下一首播放」——把歌插进待播路径，而不是替换队列。
+ *
+ * 两种排法互为镜像，正好对应连续点多次时的两种顺序：
+ * · `front`：插到当前曲目**紧后面**。后点的排在更前 → 后选的先播（降序/LIFO）。
+ * · `back`：追加到**已排队的下一首播放组末尾**。先点的先播（升序/FIFO）。
+ *
+ * 具体插入位置与 `queuedNextTrackIds` 的维护由内核 `addSongToPlayNext` /
+ * `addSongToPlayLast` 负责（含去重、把已在队列里的歌挪位、跳过已排组的逻辑），
+ * 这里只做动作选择与用户反馈。
+ *
+ * 写成模块级函数（不建 computed）是为了让 SongRow 里那一层菜单直接调用 ——
+ * 列表上百行时，每行调一次 `usePlaybackActions()` 会平白多出几个响应式对象。
+ */
+export const playNextSong = (
+  song: Song,
+  placement: 'front' | 'back' = 'front',
+): boolean => {
+  const player = usePlayerStore();
+  const playlist = usePlaylistStore();
+  const toast = useToastStore();
+  try {
+    const added =
+      placement === 'front'
+        ? addSongToPlayNext(playlist, player, song)
+        : addSongToPlayLast(playlist, player, song);
+    if (!added) {
+      toast.danger('这首歌暂时无法播放');
+      return false;
+    }
+    toast.success(placement === 'front' ? '已设为下一首播放' : '已加入下一首播放队列');
+    return true;
+  } catch (error) {
+    logger.warn('MobilePlayer', 'Play next failed', error);
+    toast.danger('操作失败，请稍后重试');
+    return false;
+  }
+};
+
 export const usePlaybackActions = () => {
   const player = usePlayerStore();
   const playlist = usePlaylistStore();
@@ -476,6 +516,13 @@ export const usePlaybackActions = () => {
     return playlist.appendToPlaybackQueue(songs, { queueId });
   };
 
+  /**
+   * 「下一首播放」——见模块级 `playNextSong` 的说明。
+   * 这里只做转发，便于页面从同一套 actions 里拿到。
+   */
+  const playNext = (song: Song, placement: 'front' | 'back' = 'front'): boolean =>
+    playNextSong(song, placement);
+
   return {
     playSong,
     playList,
@@ -492,6 +539,7 @@ export const usePlaybackActions = () => {
     toggleFavorite,
     remainingInQueue,
     appendToActiveQueue,
+    playNext,
   };
 };
 

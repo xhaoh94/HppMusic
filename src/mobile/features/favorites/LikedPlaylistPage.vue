@@ -12,7 +12,6 @@ import { Icon } from '@iconify/vue';
 import SongRow from '@mobile/components/SongRow.vue';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
 import EmptyState from '@mobile/components/EmptyState.vue';
-import ActionSheet from '@mobile/components/ActionSheet.vue';
 import LocateCurrentButton from '@mobile/components/LocateCurrentButton.vue';
 import { iconClose, iconSearch } from '@mobile/icons';
 import { filterSongsByQuery } from '@/utils/songList';
@@ -69,26 +68,18 @@ const playAll = async () => {
   await playList(context, { ...manualQueueMeta, title: '我喜欢' });
 };
 
-const sheetOpen = ref(false);
-const selected = ref<Song | null>(null);
-
 const sheetItems = [
   { key: 'unfavorite', label: '取消收藏', description: '从「我喜欢」中移除这首歌', danger: true },
 ];
 
-const onLongPress = (song: Song) => {
-  selected.value = song;
-  sheetOpen.value = true;
-};
-
 /**
  * 取消收藏。必须走 `ensureLikedPlaylistReady()` 拿 listId：收藏是服务端歌单
  * （「我喜欢」），移除操作是"从那个歌单里删掉这首歌"，光有歌曲对象不够。
+ *
+ * 长按菜单由 SongRow 内置（含「下一首播放」两项），这里只处理本页特有动作。
  */
-const onSheetSelect = async (key: string) => {
-  const song = selected.value;
-  selected.value = null;
-  if (key !== 'unfavorite' || !song) return;
+const onSongAction = async (song: Song, key: string) => {
+  if (key !== 'unfavorite') return;
 
   try {
     const { listId } = await playlist.ensureLikedPlaylistReady();
@@ -187,18 +178,12 @@ onActivated(() => {
           :song="song"
           show-index
           :index="index"
+          :extra-actions="sheetItems"
           @select="onSelect"
-          @longpress="onLongPress"
+          @action="onSongAction"
         />
       </template>
     </div>
-
-    <ActionSheet
-      v-model="sheetOpen"
-      :subject="selected?.title"
-      :items="sheetItems"
-      @select="onSheetSelect"
-    />
   </div>
 </template>
 

@@ -491,6 +491,7 @@ onBeforeUnmount(() => {
         :song="song"
         show-index
         :index="index"
+        :menu="false"
         @select="onSelectQueueSong"
       />
     </div>

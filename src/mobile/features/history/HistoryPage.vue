@@ -14,7 +14,6 @@ import PageHeader from '@mobile/components/PageHeader.vue';
 import SongRow from '@mobile/components/SongRow.vue';
 import { useCurrentSongKey, useLocatePlayingSong } from '@mobile/composables/useCurrentSong';
 import EmptyState from '@mobile/components/EmptyState.vue';
-import ActionSheet from '@mobile/components/ActionSheet.vue';
 import Sheet from '@mobile/components/Sheet.vue';
 import { useHistoryStore } from '@/stores/historyStore';
 import { usePlaybackActions } from '@mobile/adapters/player';
@@ -53,17 +52,12 @@ useLocatePlayingSong(rows, currentSongKey);
 /** 播放上下文 = 整份历史，点一首能顺着往下听 */
 const contextSongs = computed(() => rows.value.map((row) => row.song));
 
-const sheetOpen = ref(false);
 const clearOpen = ref(false);
-const selected = ref<LocalHistoryEntry | null>(null);
 
-const sheetItems = computed(() => {
-  const entry = selected.value;
-  if (!entry) return [];
-  return [
-    { key: 'remove', label: '从播放历史中移除', description: '只影响本机的历史记录', danger: true },
-  ];
-});
+/** 长按菜单里本页特有的动作（「下一首播放」两项由 SongRow 内置） */
+const sheetItems = [
+  { key: 'remove', label: '从播放历史中移除', description: '只影响本机的历史记录', danger: true },
+];
 
 const onSelect = async (song: Song) => {
   await playSong(song, contextSongs.value, {
@@ -78,18 +72,11 @@ const onSelect = async (song: Song) => {
  * 用 `historyKey` 而不是歌曲 id：同一首歌在不同时间播放会生成不同 key，
  * 而内核的去重是按歌曲身份做的，用 key 才能精确指向"这一条"。
  */
-const onLongPress = (song: Song) => {
+const onSongAction = (song: Song, key: string) => {
+  if (key !== 'remove') return;
   const row = rows.value.find((item) => item.song === song);
   if (!row) return;
-  selected.value = row.entry;
-  sheetOpen.value = true;
-};
-
-const onSheetSelect = (key: string) => {
-  const entry = selected.value;
-  selected.value = null;
-  if (key !== 'remove' || !entry) return;
-  history.removeEntry(entry.historyKey);
+  history.removeEntry(row.entry.historyKey);
   toast.success('已从播放历史中移除');
 };
 
@@ -154,25 +141,19 @@ const locateSongs = computed(() => rows.value.map((row) => row.song));
         <div v-for="row in rows" :key="row.entry.historyKey" class="history-row">
           <SongRow
             :song="row.song"
+            :extra-actions="sheetItems"
             @select="onSelect"
-            @longpress="onLongPress"
+            @action="onSongAction"
           />
           <p class="history-meta">
             <span>{{ formatPlayedAt(row.entry.lastPlayedAt) }}</span>
             <span v-if="row.entry.playCount > 1"> · 播放 {{ row.entry.playCount }} 次</span>
           </p>
         </div>
-        <p class="history-hint">长按任意一条可以移除</p>
+        <p class="history-hint">长按任意一条可以下一首播放或移除</p>
       </div>
     </div>
   </div>
-
-  <ActionSheet
-    v-model="sheetOpen"
-    :subject="selected?.song?.title"
-    :items="sheetItems"
-    @select="onSheetSelect"
-  />
 
   <Sheet v-model="clearOpen" title="清空播放历史">
     <p class="confirm-text">将清空本机全部播放记录，且不可恢复。确定继续吗？</p>

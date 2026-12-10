@@ -210,6 +210,7 @@ onMounted(() => {
               :index="index"
               show-index
               :active="isActive(song)"
+              :menu="false"
               @select="selectTrack"
             />
           </div>
